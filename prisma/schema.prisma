@@ -1,0 +1,265 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Channel {
+  Instagram
+  WhatsApp
+  Kaspi
+  Telegram
+}
+
+enum UserRole {
+  ADMIN
+  MANAGER
+  SELLER
+}
+
+enum OrderStatus {
+  NEW
+  PENDING_PAYMENT
+  PAID
+  IN_DELIVERY
+  COMPLETED
+  RETURNED
+}
+
+enum InboxThreadStatus {
+  OPEN
+  WAITING_CLIENT
+  CLOSED
+}
+
+enum InboxMessageAuthorType {
+  CLIENT
+  TEAM
+  SYSTEM
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  storeName    String
+  role         UserRole   @default(ADMIN)
+  profitMarginPercent Int @default(35)
+  monthlyProfitGoal   Int @default(450000)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  customers    Customer[]
+  orders       Order[]
+  napominki    FollowUpTask[]
+  integracii   IntegrationConnection[]
+  kasaniya     CustomerTouchpoint[]
+  obrasheniya  SupportTicket[]
+  teamMembers  TeamMember[]
+  inboxThreads InboxThread[]
+}
+
+model TeamMember {
+  id           String   @id @default(cuid())
+  ownerId      String
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         UserRole
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  owner        User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, role])
+}
+
+model Customer {
+  id               String    @id @default(cuid())
+  userId           String
+  name             String
+  phone            String?
+  isArchived       Boolean   @default(false)
+  source           Channel
+  preferredContact Channel   @default(Instagram)
+  city             String?
+  segment          String    @default("Новый")
+  vip              Boolean   @default(false)
+  tags             String[]  @default([])
+  note             String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders           Order[]
+  napominki        FollowUpTask[]
+  kasaniya         CustomerTouchpoint[]
+  obrasheniya      SupportTicket[]
+  inboxThreads     InboxThread[]
+
+  @@index([userId])
+  @@index([userId, isArchived])
+}
+
+model Order {
+  id         String      @id @default(cuid())
+  userId     String
+  customerId String?
+  publicId   String      @unique
+  customer   Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel    Channel
+  item       String
+  amount     Int
+  status     OrderStatus
+  shipping   String
+  risk       String
+  note       String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  napominki  FollowUpTask[]
+  kasaniya   CustomerTouchpoint[]
+  obrasheniya SupportTicket[]
+  inboxThreads InboxThread[]
+
+  @@index([userId])
+  @@index([customerId])
+}
+
+model FollowUpTask {
+  id         String    @id @default(cuid())
+  userId     String
+  customerId String?
+  orderId    String?
+  title      String
+  note       String?
+  kanal      Channel   @default(WhatsApp)
+  dueAt      DateTime
+  done       Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  order      Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, done, dueAt])
+  @@index([customerId])
+  @@index([orderId])
+}
+
+model IntegrationConnection {
+  id           String   @id @default(cuid())
+  userId       String
+  kod          String
+  title        String
+  kanal        Channel
+  status       String   @default("Подготовка")
+  accountLabel String?
+  webhookPath  String?
+  note         String?
+  isEnabled    Boolean  @default(false)
+  lastSyncAt   DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kod])
+  @@index([userId])
+}
+
+model CustomerTouchpoint {
+  id         String    @id @default(cuid())
+  userId     String
+  customerId String
+  orderId    String?
+  title      String
+  note       String?
+  kanal      Channel   @default(WhatsApp)
+  direction  String    @default("outbound")
+  source     String    @default("manual")
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer   Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  order      Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, customerId, createdAt])
+  @@index([orderId])
+}
+
+model SupportTicket {
+  id           String    @id @default(cuid())
+  publicId     String    @unique
+  userId       String
+  customerId   String?
+  orderId      String?
+  subject      String
+  message      String
+  status       String    @default("Новое")
+  priority     String    @default("Средний")
+  contactName  String
+  contactPhone String?
+  contactEmail String?
+  source       String    @default("client_portal")
+  internalNote String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  resolvedAt   DateTime?
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer     Customer? @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  order        Order?    @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  replies      SupportTicketReply[]
+
+  @@index([userId, status, createdAt])
+  @@index([customerId])
+  @@index([orderId])
+}
+
+model SupportTicketReply {
+  id         String        @id @default(cuid())
+  ticketId   String
+  authorType String        @default("admin")
+  message    String
+  createdAt  DateTime      @default(now())
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+}
+
+model InboxThread {
+  id           String            @id @default(cuid())
+  userId       String
+  customerId   String?
+  orderId      String?
+  subject      String
+  preview      String?
+  status       InboxThreadStatus @default(OPEN)
+  assignedRole UserRole          @default(MANAGER)
+  source       String            @default("manual")
+  priority     String            @default("Средний")
+  unreadCount  Int               @default(0)
+  channel      Channel
+  lastMessageAt DateTime         @default(now())
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  user         User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customer     Customer?         @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  order        Order?            @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  messages     InboxMessage[]
+
+  @@index([userId, status, lastMessageAt])
+  @@index([customerId])
+  @@index([orderId])
+}
+
+model InboxMessage {
+  id         String                 @id @default(cuid())
+  threadId   String
+  authorType InboxMessageAuthorType @default(TEAM)
+  authorName String?
+  body       String
+  createdAt  DateTime               @default(now())
+  thread     InboxThread            @relation(fields: [threadId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+}

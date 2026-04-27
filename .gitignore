@@ -1,0 +1,12 @@
+.next
+node_modules
+out
+dist
+.DS_Store
+*.log
+.env
+.env.local
+.env.production
+tmp-dev.log
+tmp-dev.err.log
+.sixth
