@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { createRateLimitKey, takeRateLimit, withRateLimitHeaders } from "@/lib/rate-limit";
+import { getRuntimeConfig } from "@/lib/runtime-config";
 import { serializeOrder } from "@/lib/senim-serializers";
 
 type LookupBody = {
@@ -12,6 +14,25 @@ function normPhone(value: string) {
 }
 
 export async function POST(request: Request) {
+  const runtime = getRuntimeConfig();
+  if (runtime.rateLimitEnabled) {
+    const lookupLimit = takeRateLimit({
+      key: createRateLimitKey(request, "client-lookup"),
+      limit: 20,
+      windowMs: 10 * 60 * 1000,
+    });
+
+    if (!lookupLimit.ok) {
+      return withRateLimitHeaders(
+        NextResponse.json(
+          { error: "Слишком много проверок заказа. Подождите немного и попробуйте снова." },
+          { status: 429 },
+        ),
+        lookupLimit,
+      );
+    }
+  }
+
   const body = (await request.json().catch(() => null)) as LookupBody | null;
   const orderId = body?.orderId?.trim() ?? "";
   const phone = body?.phone?.trim() ?? "";

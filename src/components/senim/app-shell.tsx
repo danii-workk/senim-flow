@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   canDeleteCustomers,
   canManageTeam,
@@ -12,6 +12,7 @@ import {
 import { buildInboxSnapshot } from "@/lib/senim-inbox";
 import {
   AdminFiltersState,
+  AuditLogEntry,
   AnalyticsSnapshot,
   AppSection,
   Customer,
@@ -38,13 +39,20 @@ import {
   ticketStatusOptions,
 } from "@/lib/senim-data";
 import { AdminSection } from "./admin-section";
+import { ActivitySection } from "./activity-section";
 import { CustomersSection } from "./customers-section";
+import { FocusDrawer, type FocusTarget } from "./focus-drawer";
 import { InboxSection } from "./inbox-section";
 import { IntegrationsSection } from "./integrations-section";
 import { MessagesSection } from "./messages-section";
 import { OrdersSection } from "./orders-section";
-import { OverviewSection } from "./overview-section";
+import {
+  OverviewSection,
+  type ControlActionCard,
+  type OperationsPulseCard,
+} from "./overview-section";
 import { TeamSection } from "./team-section";
+import { ToastStack, type ToastItem } from "./toast-stack";
 import { TrustSection } from "./trust-section";
 
 type SessionUser = SessionUserProfile;
@@ -59,6 +67,7 @@ type MenuItem = {
 const menuItems: MenuItem[] = [
   { id: "inbox", label: "Очередь", hint: "Операционная лента", icon: "◔" },
   { id: "messages", label: "Inbox-ы", hint: "Диалоги по каналам", icon: "◑" },
+  { id: "activity", label: "Активность", hint: "Audit и история", icon: "◕" },
   { id: "team", label: "Команда", hint: "Роли и доступы", icon: "◈" },
   { id: "overview", label: "Обзор", hint: "Метрики и прибыль", icon: "◉" },
   { id: "orders", label: "Заказы", hint: "Продажи и статусы", icon: "◌" },
@@ -82,6 +91,11 @@ const sectionMeta: Record<AppSection, { title: string; lead: string; helper: str
     title: "Командные inbox-ы",
     lead: "Отдельный слой сообщений из Instagram, WhatsApp и других каналов, где роли уже реально разделены.",
     helper: "Здесь seller отвечает по своим диалогам, manager держит сложные кейсы, а admin видит всю картину целиком.",
+  },
+  activity: {
+    title: "Лента активности",
+    lead: "Все серверные действия команды и системы в одном живом потоке: клиенты, заказы, inbox, support и настройки.",
+    helper: "Этот раздел нужен, чтобы видеть кто, когда и что поменял в магазине, без ручного поиска по базе и API.",
   },
   team: {
     title: "Команда магазина",
@@ -131,6 +145,8 @@ type AppShellProps = {
   obrasheniya: Obrashenie[];
   inboxThreads: InboxThread[];
   teamMembers: TeamMemberProfile[];
+  auditLogs: AuditLogEntry[];
+  newActivityCount: number;
   settingsForm: { profitMarginPercent: string; monthlyProfitGoal: string };
   napominkaForm: NapominkaFormState;
   kasanieForm: KasanieFormState;
@@ -146,6 +162,7 @@ type AppShellProps = {
   selectedCustomerId: string | null;
   isBootstrapping: boolean;
   isRefreshingLists: boolean;
+  isRefreshingActivity: boolean;
   bootstrapError: string;
   feedback: { type: "success" | "error" | "info"; message: string } | null;
   isSavingOrder: boolean;
@@ -233,6 +250,8 @@ type AppShellProps = {
   onDeleteTeamMember: (teamMemberId: string) => void;
   onSelectCustomer: (customerId: string) => void;
   onStatusChange: (orderId: string, nextStatus: OrderStatus) => void;
+  onRefreshActivity: () => void;
+  onMarkActivitySeen: () => void;
   onLogout: () => void | Promise<void>;
 };
 
@@ -256,6 +275,8 @@ export function AppShell({
   obrasheniya,
   inboxThreads,
   teamMembers,
+  auditLogs,
+  newActivityCount,
   settingsForm,
   napominkaForm,
   kasanieForm,
@@ -271,6 +292,7 @@ export function AppShell({
   selectedCustomerId,
   isBootstrapping,
   isRefreshingLists,
+  isRefreshingActivity,
   bootstrapError,
   feedback,
   isSavingOrder,
@@ -322,10 +344,14 @@ export function AppShell({
   onDeleteTeamMember,
   onSelectCustomer,
   onStatusChange,
+  onRefreshActivity,
+  onMarkActivitySeen,
   onLogout,
 }: AppShellProps) {
   const [activeSection, setActiveSection] = useState<AppSection>("inbox");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
+  const [tekusheeVremya, setTekusheeVremya] = useState(() => Date.now());
 
   const currentRole = user?.role ?? "ADMIN";
   const visibleMenu = useMemo(
@@ -335,6 +361,17 @@ export function AppShell({
   const resolvedSection = visibleMenu.some((item) => item.id === activeSection)
     ? activeSection
     : (visibleMenu[0]?.id ?? "overview");
+
+  useEffect(() => {
+    if (resolvedSection === "activity" && newActivityCount > 0) {
+      onMarkActivitySeen();
+    }
+  }, [newActivityCount, onMarkActivitySeen, resolvedSection]);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => setTekusheeVremya(Date.now()), 60000);
+    return () => window.clearInterval(intervalId);
+  }, []);
 
   const customerSummaries = useMemo(() => {
     const stats = new Map<string, { orders: number; total: number; lastOrderAt?: string }>();
@@ -452,6 +489,83 @@ export function AppShell({
     return kasaniya.filter((item) => item.customerId === activeCustomer.id);
   }, [activeCustomer, kasaniya]);
 
+  const focusedOrder = useMemo(() => {
+    if (focusTarget?.kind !== "order") return null;
+    return orders.find((order) => order.id === focusTarget.id) ?? null;
+  }, [focusTarget, orders]);
+
+  const focusedOrderCustomer = useMemo(() => {
+    if (!focusedOrder) return null;
+    return (
+      customerSummaries.find(
+        (customer) =>
+          customer.id === focusedOrder.customerId || customer.name === focusedOrder.customer,
+      ) ?? null
+    );
+  }, [customerSummaries, focusedOrder]);
+
+  const focusedOrderTickets = useMemo(() => {
+    if (!focusedOrder) return [];
+    return obrasheniya.filter(
+      (ticket) => ticket.orderId === focusedOrder.id || ticket.order === focusedOrder.id,
+    );
+  }, [focusedOrder, obrasheniya]);
+
+  const focusedCustomer = useMemo(() => {
+    if (focusTarget?.kind !== "customer") return null;
+    return customerSummaries.find((customer) => customer.id === focusTarget.id) ?? null;
+  }, [customerSummaries, focusTarget]);
+
+  const focusedCustomerOrders = useMemo(() => {
+    if (!focusedCustomer) return [];
+    return orders
+      .filter(
+        (order) =>
+          order.customerId === focusedCustomer.id || order.customer === focusedCustomer.name,
+      )
+      .sort(
+        (left, right) =>
+          new Date(right.createdAt ?? 0).getTime() - new Date(left.createdAt ?? 0).getTime(),
+      );
+  }, [focusedCustomer, orders]);
+
+  const focusedCustomerKasaniya = useMemo(() => {
+    if (!focusedCustomer) return [];
+    return kasaniya.filter((item) => item.customerId === focusedCustomer.id);
+  }, [focusedCustomer, kasaniya]);
+
+  const focusedCustomerTickets = useMemo(() => {
+    if (!focusedCustomer) return [];
+    return obrasheniya.filter(
+      (ticket) =>
+        ticket.customerId === focusedCustomer.id || ticket.customer === focusedCustomer.name,
+    );
+  }, [focusedCustomer, obrasheniya]);
+
+  const focusedTicket = useMemo(() => {
+    if (focusTarget?.kind !== "ticket") return null;
+    return obrasheniya.find((ticket) => ticket.id === focusTarget.id) ?? null;
+  }, [focusTarget, obrasheniya]);
+
+  const focusedTicketOrder = useMemo(() => {
+    if (!focusedTicket) return null;
+    return (
+      orders.find(
+        (order) => order.id === focusedTicket.orderId || order.id === focusedTicket.order,
+      ) ?? null
+    );
+  }, [focusedTicket, orders]);
+
+  const focusedTicketCustomer = useMemo(() => {
+    if (!focusedTicket) return null;
+    return (
+      customerSummaries.find(
+        (customer) =>
+          customer.id === focusedTicket.customerId || customer.name === focusedTicket.customer,
+      ) ?? null
+    );
+  }, [customerSummaries, focusedTicket]);
+
   const kpiCards = useMemo(
     () => [
       {
@@ -519,7 +633,149 @@ export function AppShell({
     [followUps],
   );
 
+  const operationsPulse = useMemo<OperationsPulseCard[]>(() => {
+    const unreadInbox = inboxThreads.reduce((sum, thread) => sum + thread.unreadCount, 0);
+    const overdueFollowUps = followUps.filter(
+      (item) => !item.done && new Date(item.dueAt).getTime() < tekusheeVremya,
+    ).length;
+    const activeTickets = obrasheniya.filter((item) => item.status !== "Решено").length;
+    const waitingClient = obrasheniya.filter((item) => item.status === "Ждет клиента").length;
+    const managerInbox = inboxThreads.filter(
+      (thread) => thread.assignedRole === "MANAGER" && thread.status !== "CLOSED",
+    ).length;
+
+    return [
+      {
+        label: "Непрочитанные inbox",
+        value: String(unreadInbox),
+        hint:
+          unreadInbox > 0
+            ? "Команда еще не разобрала часть входящих диалогов."
+            : "Входящие прочитаны и не висят без внимания.",
+        tone: unreadInbox === 0 ? "good" : unreadInbox >= 5 ? "bad" : "warn",
+      },
+      {
+        label: "Просроченные follow-up",
+        value: String(overdueFollowUps),
+        hint:
+          overdueFollowUps > 0
+            ? "Есть задачи по клиентам, которые уже просрочены."
+            : "По follow-up сейчас нет просроченных действий.",
+        tone: overdueFollowUps === 0 ? "good" : overdueFollowUps >= 3 ? "bad" : "warn",
+      },
+      {
+        label: "Открытые тикеты",
+        value: String(activeTickets),
+        hint:
+          activeTickets > 0
+            ? "Support desk держит часть кейсов незакрытыми."
+            : "Очередь тикетов полностью закрыта.",
+        tone: activeTickets === 0 ? "good" : activeTickets >= 4 ? "warn" : "neutral",
+      },
+      {
+        label: "Нагрузка manager",
+        value: String(managerInbox + waitingClient),
+        hint:
+          managerInbox + waitingClient > 0
+            ? "Эскалации и ожидание клиента уже влияют на управленческий ритм."
+            : "У manager сейчас чистый контур без перегруза.",
+        tone:
+          managerInbox + waitingClient === 0
+            ? "good"
+            : managerInbox + waitingClient >= 4
+              ? "bad"
+              : "warn",
+      },
+    ];
+  }, [followUps, inboxThreads, obrasheniya, tekusheeVremya]);
+
+  const managerNotes = useMemo(() => {
+    const sellerCount = teamMembers.filter((member) => member.role === "SELLER").length;
+    const managerCount = teamMembers.filter((member) => member.role === "MANAGER").length;
+    const highPriorityTickets = obrasheniya.filter((item) => item.priority === "Высокий").length;
+
+    return [
+      sellerCount > 0
+        ? `В команде ${sellerCount} seller и ${managerCount} manager — уже можно делить диалоги и эскалации без общего хаоса.`
+        : "Команда еще небольшая: пока founder тянет большую часть операционного контура на себе.",
+      highPriorityTickets > 0
+        ? `Сейчас ${highPriorityTickets} кейсов высокого приоритета. Их лучше держать у manager или admin, а не в общей очереди seller.`
+        : "Высокоприоритетные кейсы не давят на команду — можно спокойно дожимать продажи и follow-up.",
+      analytics.pendingPaymentAmount > 0
+        ? `Подвисшие оплаты на ${formatAmount(analytics.pendingPaymentAmount)} — это самый быстрый денежный рычаг прямо сейчас.`
+        : "По оплатам кассовый контур чистый: ближайший рост лучше искать через повторные продажи и качество входящих.",
+    ];
+  }, [analytics.pendingPaymentAmount, obrasheniya, teamMembers]);
+
+  const toastItems = useMemo<ToastItem[]>(() => {
+    const items: ToastItem[] = [];
+
+    if (feedback) {
+      items.push({
+        id: `feedback-${feedback.type}-${feedback.message}`,
+        tone: feedback.type,
+        title:
+          feedback.type === "success"
+            ? "Изменение сохранено"
+            : feedback.type === "error"
+              ? "Нужно внимание"
+              : "Статус системы",
+        message: feedback.message,
+      });
+    }
+
+    if (bootstrapError) {
+      items.push({
+        id: `bootstrap-${bootstrapError}`,
+        tone: "error",
+        title: "Проблема с загрузкой",
+        message: bootstrapError,
+      });
+    }
+
+    return items;
+  }, [bootstrapError, feedback]);
+
   const activeMeta = sectionMeta[resolvedSection];
+
+  const controlActions = useMemo<ControlActionCard[]>(
+    () => [
+      {
+        label: "Дожать оплаты",
+        hint: `Открыть заказы со статусом "Ожидает оплату" и быстрее вытащить ${formatAmount(analytics.pendingPaymentAmount)} из подвисших денег.`,
+        action: () => {
+          setActiveSection("orders");
+          onOrdersFilterChange("status", "Ожидает оплату");
+          onOrdersFilterChange("query", "");
+        },
+      },
+      {
+        label: "Разобрать эскалации",
+        hint: "Перейти в admin desk и сфокусироваться на тикетах высокого приоритета и ожидании клиента.",
+        action: () => {
+          setActiveSection("admin");
+          onAdminFilterChange("priority", "Высокий");
+          onAdminFilterChange("status", "Все");
+          onAdminFilterChange("query", "");
+        },
+      },
+      {
+        label: "Проверить inbox команды",
+        hint: "Открыть командные диалоги и быстро увидеть, где у seller или manager копятся непрочитанные сообщения.",
+        action: () => {
+          setActiveSection("messages");
+        },
+      },
+      {
+        label: "Вернуться к activity",
+        hint: "Посмотреть последние системные изменения, чтобы за минуту понять, что реально двигалось в продукте и команде.",
+        action: () => {
+          setActiveSection("activity");
+        },
+      },
+    ],
+    [analytics.pendingPaymentAmount, onAdminFilterChange, onOrdersFilterChange],
+  );
 
   function handleInboxAction(item: InboxItem) {
     if (item.actionKind === "followup_done") {
@@ -563,30 +819,188 @@ export function AppShell({
     setMobileMenuOpen(false);
 
     if (item.kind === "ticket" && canUseSection(currentRole, "admin")) {
-      setActiveSection("admin");
-      onAdminFilterChange("query", item.orderId ?? item.customer ?? item.title);
+      handleFocusTicket(item.id);
       return;
     }
 
     if (item.kind === "followup" && canUseSection(currentRole, "integrations")) {
       setActiveSection("integrations");
+      setFocusTarget(null);
+      return;
+    }
+
+    if (item.orderId) {
+      handleFocusOrder(item.orderId);
       return;
     }
 
     setActiveSection("orders");
-    onOrdersFilterChange("query", item.orderId ?? item.title);
+    setFocusTarget(null);
+    onOrdersFilterChange("query", item.title);
+  }
+
+  function handleFocusOrder(orderId: string) {
+    setMobileMenuOpen(false);
+    setActiveSection("orders");
+    onOrdersFilterChange("query", orderId);
+    setFocusTarget({ kind: "order", id: orderId });
+  }
+
+  function handleFocusCustomer(customerId: string) {
+    setMobileMenuOpen(false);
+    setActiveSection("customers");
+    onSelectCustomer(customerId);
+    setFocusTarget({ kind: "customer", id: customerId });
+  }
+
+  function handleFocusTicket(ticketId: string) {
+    const ticket = obrasheniya.find((current) => current.id === ticketId);
+    setMobileMenuOpen(false);
+    setActiveSection("admin");
+    onAdminFilterChange("query", ticket?.publicId ?? ticket?.subject ?? "");
+    setFocusTarget({ kind: "ticket", id: ticketId });
+  }
+
+  // Left temporarily as a compatibility fallback while the new focus navigation settles.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  function handleOpenActivityLog(log: AuditLogEntry) {
+    if (log.scope === "orders") {
+      setActiveSection("orders");
+      onOrdersFilterChange("status", "Все");
+      onOrdersFilterChange("query", log.entityLabel ?? log.summary);
+      return;
+    }
+
+    if (log.scope === "customers") {
+      setActiveSection("customers");
+      if (log.entityId) {
+        onSelectCustomer(log.entityId);
+      } else {
+        onCustomersFilterChange("query", log.entityLabel ?? log.summary);
+      }
+      return;
+    }
+
+    if (log.scope === "touchpoints") {
+      setActiveSection("customers");
+      onCustomersFilterChange("query", log.entityLabel ?? log.summary);
+      return;
+    }
+
+    if (log.scope === "support") {
+      setActiveSection("admin");
+      onAdminFilterChange("query", log.entityLabel ?? log.summary);
+      onAdminFilterChange("status", "Все");
+      return;
+    }
+
+    if (log.scope === "inbox") {
+      setActiveSection("messages");
+      return;
+    }
+
+    if (log.scope === "team") {
+      setActiveSection("team");
+      return;
+    }
+
+    if (log.scope === "followups" || log.scope === "integrations") {
+      setActiveSection("integrations");
+      return;
+    }
+
+    if (log.scope === "settings") {
+      setActiveSection("overview");
+      return;
+    }
+
+    setActiveSection("activity");
+  }
+
+  function handleOpenFocusLog(log: AuditLogEntry) {
+    if (log.scope === "orders") {
+      handleFocusOrder(log.entityLabel ?? log.summary);
+      return;
+    }
+
+    if (log.scope === "customers" || log.scope === "touchpoints") {
+      if (log.entityId) {
+        handleFocusCustomer(log.entityId);
+      } else {
+        setActiveSection("customers");
+        setFocusTarget(null);
+        onCustomersFilterChange("query", log.entityLabel ?? log.summary);
+      }
+      return;
+    }
+
+    if (log.scope === "support") {
+      if (log.entityId) {
+        handleFocusTicket(log.entityId);
+      } else {
+        setActiveSection("admin");
+        setFocusTarget(null);
+        onAdminFilterChange("query", log.entityLabel ?? log.summary);
+      }
+      return;
+    }
+
+    if (log.scope === "inbox") {
+      setActiveSection("messages");
+      setFocusTarget(null);
+      return;
+    }
+
+    if (log.scope === "team") {
+      setActiveSection("team");
+      setFocusTarget(null);
+      return;
+    }
+
+    if (log.scope === "followups" || log.scope === "integrations") {
+      setActiveSection("integrations");
+      setFocusTarget(null);
+      return;
+    }
+
+    if (log.scope === "settings") {
+      setActiveSection("overview");
+      setFocusTarget(null);
+      return;
+    }
+
+    setActiveSection("activity");
+    setFocusTarget(null);
   }
 
   return (
     <main className="min-h-screen px-3 py-3 md:px-4 md:py-4">
+      <ToastStack items={toastItems} />
+      <FocusDrawer
+        focus={focusTarget}
+        focusedOrder={focusedOrder}
+        focusedOrderCustomer={focusedOrderCustomer}
+        focusedOrderTickets={focusedOrderTickets}
+        focusedCustomer={focusedCustomer}
+        focusedCustomerOrders={focusedCustomerOrders}
+        focusedCustomerKasaniya={focusedCustomerKasaniya}
+        focusedCustomerTickets={focusedCustomerTickets}
+        focusedTicket={focusedTicket}
+        focusedTicketOrder={focusedTicketOrder}
+        focusedTicketCustomer={focusedTicketCustomer}
+        onClose={() => setFocusTarget(null)}
+        onFocusOrder={handleFocusOrder}
+        onFocusCustomer={handleFocusCustomer}
+        onFocusTicket={handleFocusTicket}
+      />
       <div className="mx-auto flex max-w-[1600px] gap-4">
         <aside className="panel-card hidden w-[288px] shrink-0 rounded-[30px] p-4 xl:block">
           <div className="panel-hero rounded-[24px] p-5">
             <p className="text-xs uppercase tracking-[0.2em] text-white/70">Senim Flow</p>
-            <h2 className="mt-3 text-2xl font-semibold">Stage 10 / Team ops</h2>
+            <h2 className="mt-3 text-2xl font-semibold">Stage 15 / Real integrations</h2>
             <p className="mt-3 text-sm leading-6 text-white/75">
-              Панель теперь реально разделена по ролям: admin видит весь контур, manager работает
-              с эскалациями и каналами, seller ведет свои продажи и диалоги.
+              Панель уже не только разделена по ролям: теперь у команды есть живая история
+              действий по заказам, клиентам, inbox и support прямо внутри продукта.
             </p>
             <div className="mt-4 flex flex-wrap gap-2 text-xs text-white/80">
               <span className="rounded-full border border-white/10 px-3 py-1">
@@ -594,6 +1008,7 @@ export function AppShell({
               </span>
               <span className="rounded-full border border-white/10 px-3 py-1">Inbox</span>
               <span className="rounded-full border border-white/10 px-3 py-1">Support</span>
+              <span className="rounded-full border border-white/10 px-3 py-1">Audit</span>
             </div>
           </div>
 
@@ -606,8 +1021,15 @@ export function AppShell({
                 onClick={() => setActiveSection(item.id)}
               >
                 <span className="mt-0.5 text-lg">{item.icon}</span>
-                <span>
-                  <span className="block text-sm font-semibold">{item.label}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2 text-sm font-semibold">
+                    <span>{item.label}</span>
+                    {item.id === "activity" && newActivityCount > 0 ? (
+                      <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-semibold text-white">
+                        +{newActivityCount}
+                      </span>
+                    ) : null}
+                  </span>
                   <span
                     className={`block text-xs ${
                       resolvedSection === item.id ? "text-white/65" : "text-[var(--muted)]"
@@ -634,7 +1056,7 @@ export function AppShell({
                 </button>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-[var(--muted)]">
-                    Stage 10 / {activeMeta.title}
+                    Stage 15 / {activeMeta.title}
                   </p>
                   <h1 className="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">
                     {activeMeta.title}
@@ -647,6 +1069,12 @@ export function AppShell({
               <div className="flex flex-wrap gap-2">
                 <span className="theme-pill">{inboxSnapshot.total} задач в очереди</span>
                 <span className="theme-pill">{inboxThreads.length} активных диалогов</span>
+                <span className="theme-pill">{auditLogs.length} событий в ленте</span>
+                {newActivityCount > 0 ? (
+                  <span className="theme-pill bg-emerald-100 text-emerald-900">
+                    {newActivityCount} новых событий
+                  </span>
+                ) : null}
                 <span className="theme-pill">{formatAmount(analytics.pendingPaymentAmount)} ждёт оплаты</span>
               </div>
 
@@ -720,22 +1148,8 @@ export function AppShell({
             ) : null}
 
             {bootstrapError ? (
-              <p className="mt-4 rounded-2xl bg-amber-100 px-4 py-3 text-sm text-amber-900">
-                {bootstrapError}
-              </p>
-            ) : null}
-
-            {feedback ? (
-              <p
-                className={`mt-4 rounded-2xl px-4 py-3 text-sm ${
-                  feedback.type === "success"
-                    ? "bg-emerald-100 text-emerald-900"
-                    : feedback.type === "error"
-                      ? "bg-rose-100 text-rose-900"
-                      : "bg-sky-100 text-sky-900"
-                }`}
-              >
-                {feedback.message}
+              <p className="mt-4 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-900">
+                Данные загружены не полностью. Проверь toast-центр справа сверху и состояние БД.
               </p>
             ) : null}
           </header>
@@ -766,6 +1180,15 @@ export function AppShell({
               />
             ) : null}
 
+            {resolvedSection === "activity" ? (
+              <ActivitySection
+                auditLogs={auditLogs}
+                isRefreshingActivity={isRefreshingActivity}
+                onRefreshActivity={onRefreshActivity}
+                onOpenLog={handleOpenFocusLog}
+              />
+            ) : null}
+
             {resolvedSection === "team" && canManageTeam(currentRole) ? (
               <TeamSection
                 ownerName={user?.storeName ?? "Senim Flow"}
@@ -787,6 +1210,9 @@ export function AppShell({
               <OverviewSection
                 kpis={kpiCards}
                 analytics={analytics}
+                operationsPulse={operationsPulse}
+                managerNotes={managerNotes}
+                controlActions={controlActions}
                 settingsForm={settingsForm}
                 smartSignals={smartSignals}
                 napominki={nearestFollowUps}
@@ -813,6 +1239,7 @@ export function AppShell({
                 onStartEdit={onStartEditOrder}
                 onCancelEdit={onCancelEditOrder}
                 onDeleteOrder={onDeleteOrder}
+                onFocusOrder={handleFocusOrder}
                 onStatusChange={onStatusChange}
               />
             ) : null}
@@ -838,6 +1265,7 @@ export function AppShell({
                 onSaveCustomer={onSaveCustomer}
                 onSaveKasanie={onSaveKasanie}
                 onSelectCustomer={onSelectCustomer}
+                onFocusCustomer={handleFocusCustomer}
                 onStartEditCustomer={onStartEditCustomer}
                 onCancelEditCustomer={onCancelEditCustomer}
                 onDeleteCustomer={onDeleteCustomer}
@@ -867,6 +1295,7 @@ export function AppShell({
                 obrasheniya={obrasheniya}
                 filters={adminFilters}
                 pendingObrashenieId={pendingObrashenieId}
+                onFocusTicket={handleFocusTicket}
                 onFilterChange={onAdminFilterChange}
                 onSaveObrashenie={onSaveObrashenie}
               />
@@ -887,6 +1316,11 @@ export function AppShell({
               >
                 <span className="block text-base">{item.icon}</span>
                 <span className="mt-1 block">{item.label}</span>
+                {item.id === "activity" && newActivityCount > 0 ? (
+                  <span className="mt-1 inline-flex rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-semibold">
+                    +{newActivityCount}
+                  </span>
+                ) : null}
               </button>
             ))}
           </nav>

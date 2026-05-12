@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSessionCookieName, getSessionUserFromToken } from "@/lib/auth";
+import { getAuditActorFromSession, writeAuditLog } from "@/lib/audit-log";
 import { prisma } from "@/lib/prisma";
 import { channelFromUi } from "@/lib/senim-db";
 import { serializeNapominka } from "@/lib/senim-serializers";
@@ -81,6 +82,17 @@ export async function POST(request: Request) {
     },
   });
 
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "followups",
+    action: "created",
+    entityType: "followup",
+    entityId: napominka.id,
+    entityLabel: napominka.title,
+    summary: `Создан follow-up "${napominka.title}".`,
+  });
+
   return NextResponse.json(serializeNapominka(napominka));
 }
 
@@ -117,6 +129,19 @@ export async function PATCH(request: Request) {
       customer: { select: { id: true, name: true } },
       order: { select: { publicId: true } },
     },
+  });
+
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "followups",
+    action: body.done ? "completed" : "updated",
+    entityType: "followup",
+    entityId: napominka.id,
+    entityLabel: napominka.title,
+    summary: body.done
+      ? `Follow-up "${napominka.title}" отмечен выполненным.`
+      : `Обновлен follow-up "${napominka.title}".`,
   });
 
   return NextResponse.json(serializeNapominka(napominka));

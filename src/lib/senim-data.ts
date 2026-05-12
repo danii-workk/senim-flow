@@ -29,6 +29,42 @@ export type TeamMemberProfile = {
   updatedAt: string;
 };
 
+export type AuditLogScope =
+  | "orders"
+  | "customers"
+  | "team"
+  | "support"
+  | "inbox"
+  | "settings"
+  | "followups"
+  | "touchpoints"
+  | "integrations";
+
+export type AuditLogAction =
+  | "created"
+  | "updated"
+  | "deleted"
+  | "replied"
+  | "changed_status"
+  | "enabled"
+  | "disabled"
+  | "completed"
+  | "intake";
+
+export type AuditLogEntry = {
+  id: string;
+  scope: AuditLogScope;
+  action: AuditLogAction;
+  entityType: string;
+  entityId?: string;
+  entityLabel?: string;
+  summary: string;
+  actorName: string;
+  actorRole?: UserRole;
+  actorType: "user" | "team" | "system";
+  createdAt: string;
+};
+
 export type Risk = "Низкий" | "Средний" | "Высокий";
 
 export type CustomerSegment = "Новый" | "Теплый" | "Постоянный" | "Оптовый";
@@ -264,6 +300,7 @@ export type AppSection =
   | "inbox"
   | "messages"
   | "team"
+  | "activity"
   | "overview"
   | "orders"
   | "customers"

@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSessionCookieName, getSessionUserFromToken } from "@/lib/auth";
+import { getAuditActorFromSession, writeAuditLog } from "@/lib/audit-log";
 import { canManageSettings } from "@/lib/senim-access";
 import { prisma } from "@/lib/prisma";
 
@@ -56,6 +57,17 @@ export async function PATCH(request: Request) {
       profitMarginPercent: true,
       monthlyProfitGoal: true,
     },
+  });
+
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "settings",
+    action: "updated",
+    entityType: "store_settings",
+    entityId: user.id,
+    entityLabel: user.storeName,
+    summary: `Обновлены настройки прибыли: маржа ${updatedUser.profitMarginPercent}% и цель ${updatedUser.monthlyProfitGoal} KZT.`,
   });
 
   return NextResponse.json(updatedUser);

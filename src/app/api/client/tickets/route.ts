@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { createRateLimitKey, takeRateLimit, withRateLimitHeaders } from "@/lib/rate-limit";
+import { getRuntimeConfig } from "@/lib/runtime-config";
 import { serializeObrashenie } from "@/lib/senim-serializers";
 
 type TicketBody = {
@@ -41,6 +43,25 @@ async function getPortalOwner(orderId?: string) {
 }
 
 export async function POST(request: Request) {
+  const runtime = getRuntimeConfig();
+  if (runtime.rateLimitEnabled) {
+    const ticketLimit = takeRateLimit({
+      key: createRateLimitKey(request, "client-ticket"),
+      limit: 12,
+      windowMs: 10 * 60 * 1000,
+    });
+
+    if (!ticketLimit.ok) {
+      return withRateLimitHeaders(
+        NextResponse.json(
+          { error: "Слишком много обращений за короткое время. Подождите и попробуйте снова." },
+          { status: 429 },
+        ),
+        ticketLimit,
+      );
+    }
+  }
+
   const body = (await request.json().catch(() => null)) as TicketBody | null;
   const contactName = body?.contactName?.trim() ?? "";
   const contactPhone = body?.contactPhone?.trim() ?? "";

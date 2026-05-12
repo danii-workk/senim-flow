@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSessionCookieName, getSessionUserFromToken } from "@/lib/auth";
+import { getAuditActorFromSession, writeAuditLog } from "@/lib/audit-log";
 import { channelFromUi, orderStatusFromUi } from "@/lib/senim-db";
 import { prisma } from "@/lib/prisma";
 import {
@@ -93,6 +94,17 @@ export async function POST(request: Request) {
         },
       },
     },
+  });
+
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "orders",
+    action: "created",
+    entityType: "order",
+    entityId: order.id,
+    entityLabel: order.publicId,
+    summary: `Создан заказ ${order.publicId} для ${order.customer?.name ?? customerName}.`,
   });
 
   return NextResponse.json(serializeOrder(order));
@@ -205,6 +217,17 @@ export async function PATCH(request: Request) {
     },
   });
 
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "orders",
+    action: body?.status && !body?.item && body?.amount == null ? "changed_status" : "updated",
+    entityType: "order",
+    entityId: order.id,
+    entityLabel: order.publicId,
+    summary: `Обновлен заказ ${order.publicId}. Текущий статус: ${order.status}.`,
+  });
+
   return NextResponse.json(serializeOrder(order));
 }
 
@@ -229,6 +252,17 @@ export async function DELETE(request: Request) {
 
   await prisma.order.delete({
     where: { publicId },
+  });
+
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "orders",
+    action: "deleted",
+    entityType: "order",
+    entityId: publicId,
+    entityLabel: publicId,
+    summary: `Удален заказ ${publicId}.`,
   });
 
   return NextResponse.json({ ok: true, id: publicId });

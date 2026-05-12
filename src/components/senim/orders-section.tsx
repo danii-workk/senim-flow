@@ -39,6 +39,7 @@ type OrdersSectionProps = {
   onStartEdit: (order: Order) => void;
   onCancelEdit: () => void;
   onDeleteOrder: (orderId: string) => void;
+  onFocusOrder: (orderId: string) => void;
   onStatusChange: (orderId: string, nextStatus: OrderStatus) => void;
 };
 
@@ -57,6 +58,7 @@ export function OrdersSection({
   onStartEdit,
   onCancelEdit,
   onDeleteOrder,
+  onFocusOrder,
   onStatusChange,
 }: OrdersSectionProps) {
   return (
@@ -312,6 +314,13 @@ export function OrdersSection({
                   </td>
                   <td className="rounded-r-xl px-3 py-3">
                     <div className="flex flex-wrap gap-2">
+                      <button
+                        className="bubble-button rounded-full border border-[var(--line)] bg-white px-3 py-2 text-xs font-semibold"
+                        type="button"
+                        onClick={() => onFocusOrder(order.id)}
+                      >
+                        Фокус
+                      </button>
                       <button
                         className="bubble-button rounded-full border border-[var(--line)] bg-white px-3 py-2 text-xs font-semibold"
                         type="button"

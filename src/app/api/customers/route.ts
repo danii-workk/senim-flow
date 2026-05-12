@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSessionCookieName, getSessionUserFromToken } from "@/lib/auth";
+import { getAuditActorFromSession, writeAuditLog } from "@/lib/audit-log";
 import { canDeleteCustomers } from "@/lib/senim-access";
 import { deleteCustomerFromStore, type CustomerDeleteSummary } from "@/lib/customer-delete";
 import { channelFromUi } from "@/lib/senim-db";
@@ -66,6 +67,17 @@ export async function POST(request: Request) {
       tags: normalizeTags(body.tags),
       note: body.note?.trim() || null,
     },
+  });
+
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "customers",
+    action: "created",
+    entityType: "customer",
+    entityId: customer.id,
+    entityLabel: customer.name,
+    summary: `Создан клиент ${customer.name}.`,
   });
 
   return NextResponse.json(serializeCustomer(customer));
@@ -149,6 +161,17 @@ export async function PATCH(request: Request) {
     },
   });
 
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "customers",
+    action: "updated",
+    entityType: "customer",
+    entityId: customer.id,
+    entityLabel: customer.name,
+    summary: `Обновлен профиль клиента ${customer.name}.`,
+  });
+
   return NextResponse.json(serializeCustomer(customer));
 }
 
@@ -176,6 +199,17 @@ export async function DELETE(request: Request) {
   if (!result) {
     return NextResponse.json({ error: "Клиент не найден." }, { status: 404 });
   }
+
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "customers",
+    action: "deleted",
+    entityType: "customer",
+    entityId: result.id,
+    entityLabel: id,
+    summary: `Клиент удален из базы. Отвязано заказов: ${result.detachedOrders}, обращений: ${result.detachedTickets}.`,
+  });
 
   return NextResponse.json<CustomerDeleteSummary>(result);
 }

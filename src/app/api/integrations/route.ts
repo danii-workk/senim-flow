@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSessionCookieName, getSessionUserFromToken } from "@/lib/auth";
+import { getAuditActorFromSession, writeAuditLog } from "@/lib/audit-log";
 import { canManageIntegrations } from "@/lib/senim-access";
 import { prisma } from "@/lib/prisma";
 import { serializeIntegraciya } from "@/lib/senim-serializers";
@@ -114,6 +115,19 @@ export async function PATCH(request: Request) {
       status: isEnabled ? "Активно" : "Подготовка",
       lastSyncAt: isEnabled ? new Date() : null,
     },
+  });
+
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "integrations",
+    action: isEnabled ? "enabled" : "disabled",
+    entityType: "integration",
+    entityId: integraciya.id,
+    entityLabel: integraciya.title,
+    summary: isEnabled
+      ? `Включена интеграция ${integraciya.title}.`
+      : `Отключена интеграция ${integraciya.title}.`,
   });
 
   return NextResponse.json(serializeIntegraciya(integraciya));

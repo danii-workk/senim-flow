@@ -7,6 +7,7 @@ import {
   hashPassword,
   validateCredentialInput,
 } from "@/lib/auth";
+import { getAuditActorFromSession, writeAuditLog } from "@/lib/audit-log";
 import { canManageTeam } from "@/lib/senim-access";
 import { prisma } from "@/lib/prisma";
 import { serializeTeamMember } from "@/lib/senim-serializers";
@@ -95,6 +96,17 @@ export async function POST(request: Request) {
     },
   });
 
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "team",
+    action: "created",
+    entityType: "team_member",
+    entityId: member.id,
+    entityLabel: member.email,
+    summary: `Добавлен участник команды ${member.name} (${member.role}).`,
+  });
+
   return NextResponse.json({
     teamMember: serializeTeamMember(member),
   });
@@ -158,6 +170,17 @@ export async function PATCH(request: Request) {
     },
   });
 
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "team",
+    action: "updated",
+    entityType: "team_member",
+    entityId: member.id,
+    entityLabel: member.email,
+    summary: `Обновлен профиль участника ${member.name}.`,
+  });
+
   return NextResponse.json({
     teamMember: serializeTeamMember(member),
   });
@@ -194,6 +217,17 @@ export async function DELETE(request: Request) {
 
   await prisma.teamMember.delete({
     where: { id },
+  });
+
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "team",
+    action: "deleted",
+    entityType: "team_member",
+    entityId: id,
+    entityLabel: id,
+    summary: "Удален участник команды.",
   });
 
   return NextResponse.json({ ok: true, id });

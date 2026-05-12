@@ -29,7 +29,8 @@ export function buildOpenApiSpec(servers: OpenApiServer[]) {
       { name: "System", description: "Системные и сетевые маршруты сервера" },
       { name: "Auth", description: "Вход, сессия и logout" },
       { name: "Dashboard", description: "Bootstrap и сводная аналитика" },
-  { name: "Customers", description: "Клиенты, карточки и удаление из базы" },
+      { name: "Activity", description: "Audit log и история действий команды" },
+      { name: "Customers", description: "Клиенты, карточки и удаление из базы" },
       { name: "Orders", description: "Заказы и их статусы" },
       { name: "Inbox", description: "Командные диалоги и intake входящих сообщений" },
       { name: "Team", description: "Управление командой магазина" },
@@ -162,6 +163,24 @@ export function buildOpenApiSpec(servers: OpenApiServer[]) {
                   obrasheniya: { type: "array", items: objectRef },
                   inboxThreads: { type: "array", items: objectRef },
                   teamMembers: { type: "array", items: objectRef },
+                  auditLogs: { type: "array", items: objectRef },
+                },
+              }),
+            },
+          },
+        },
+      },
+      "/api/activity": {
+        get: {
+          tags: ["Activity"],
+          summary: "Лента аудита и действий команды",
+          responses: {
+            "200": {
+              description: "Последние действия команды и системы по магазину",
+              content: buildJsonContent({
+                type: "object",
+                properties: {
+                  auditLogs: { type: "array", items: objectRef },
                 },
               }),
             },

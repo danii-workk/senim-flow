@@ -1,10 +1,12 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSessionCookieName, getSessionUserFromToken } from "@/lib/auth";
+import { listAuditLogsForStore } from "@/lib/audit-log";
 import { prisma } from "@/lib/prisma";
 import { buildAnalyticsSnapshot } from "@/lib/senim-data";
 import { ensureInboxThreadsForStore, getInboxRoleFilter } from "@/lib/senim-inbox-db";
 import {
+  serializeAuditLog,
   serializeCustomer,
   serializeIntegraciya,
   serializeInboxThread,
@@ -214,7 +216,7 @@ export async function GET() {
 
   await ensureInboxThreadsForStore(user.id);
 
-  const [customers, orders, integracii, napominki, kasaniya, obrasheniya, inboxThreads, teamMembers] =
+  const [customers, orders, integracii, napominki, kasaniya, obrasheniya, inboxThreads, teamMembers, auditLogs] =
     await Promise.all([
     prisma.customer.findMany({
       where: { userId: user.id, isArchived: false },
@@ -272,6 +274,7 @@ export async function GET() {
           orderBy: [{ role: "asc" }, { createdAt: "asc" }],
         })
       : Promise.resolve([]),
+    listAuditLogsForStore(user.id),
   ]);
 
   const serializedCustomers = customers.map(serializeCustomer);
@@ -294,5 +297,6 @@ export async function GET() {
     obrasheniya: obrasheniya.map(serializeObrashenie),
     inboxThreads: inboxThreads.map(serializeInboxThread),
     teamMembers: teamMembers.map(serializeTeamMember),
+    auditLogs: auditLogs.map(serializeAuditLog),
   });
 }

@@ -48,6 +48,7 @@ type CustomersSectionProps = {
   onSaveCustomer: () => void;
   onSaveKasanie: () => void;
   onSelectCustomer: (customerId: string) => void;
+  onFocusCustomer: (customerId: string) => void;
   onStartEditCustomer: (customer: Customer) => void;
   onCancelEditCustomer: () => void;
   onDeleteCustomer: (customerId: string) => void;
@@ -73,6 +74,7 @@ export function CustomersSection({
   onSaveCustomer,
   onSaveKasanie,
   onSelectCustomer,
+  onFocusCustomer,
   onStartEditCustomer,
   onCancelEditCustomer,
   onDeleteCustomer,
@@ -362,6 +364,13 @@ export function CustomersSection({
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2">
+                  <button
+                    className="bubble-button rounded-full border border-[var(--line)] bg-white px-3 py-2 text-xs font-semibold"
+                    type="button"
+                    onClick={() => onFocusCustomer(customer.id)}
+                  >
+                    Р¤РѕРєСѓСЃ
+                  </button>
                   <button
                     className="bubble-button rounded-full border border-[var(--line)] bg-white px-3 py-2 text-xs font-semibold"
                     type="button"

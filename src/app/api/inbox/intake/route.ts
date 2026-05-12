@@ -48,6 +48,7 @@ export async function POST(request: Request) {
   try {
     const result = await intakeInboxMessage({
       userId: storeId,
+      actorName: sessionUser?.actorName ?? "Manual intake",
       payload: {
         channel: body?.channel ?? "WhatsApp",
         customerName: body?.customerName,

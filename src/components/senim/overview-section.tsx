@@ -12,9 +12,25 @@ type Kpi = {
   delta: string;
 };
 
+export type OperationsPulseCard = {
+  label: string;
+  value: string;
+  hint: string;
+  tone: "good" | "warn" | "bad" | "neutral";
+};
+
+export type ControlActionCard = {
+  label: string;
+  hint: string;
+  action: () => void;
+};
+
 type OverviewSectionProps = {
   kpis: Kpi[];
   analytics: AnalyticsSnapshot;
+  operationsPulse: OperationsPulseCard[];
+  managerNotes: string[];
+  controlActions: ControlActionCard[];
   settingsForm: { profitMarginPercent: string; monthlyProfitGoal: string };
   smartSignals: string[];
   napominki: Napominka[];
@@ -31,9 +47,19 @@ function dueToneClass(done: boolean) {
   return done ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800";
 }
 
+function pulseToneClass(tone: OperationsPulseCard["tone"]) {
+  if (tone === "good") return "border-emerald-200 bg-emerald-50 text-emerald-900";
+  if (tone === "warn") return "border-amber-200 bg-amber-50 text-amber-900";
+  if (tone === "bad") return "border-rose-200 bg-rose-50 text-rose-900";
+  return "border-[var(--line)] bg-[var(--background)] text-[var(--foreground)]";
+}
+
 export function OverviewSection({
   kpis,
   analytics,
+  operationsPulse,
+  managerNotes,
+  controlActions,
   settingsForm,
   smartSignals,
   napominki,
@@ -113,6 +139,70 @@ export function OverviewSection({
               value={String(analytics.repeatCustomers)}
               text="Клиентов вернулись за следующей покупкой."
             />
+          </div>
+
+          <div className="rounded-[24px] border border-[var(--line)] bg-[var(--card)] p-5 shadow-[var(--shadow)]">
+            <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+              <div>
+                <p className="text-sm text-[var(--muted)]">Operations pulse</p>
+                <h3 className="text-xl font-semibold">Управленческий ритм команды</h3>
+              </div>
+              <div className="rounded-full border border-[var(--line)] bg-white/70 px-3 py-1 text-xs font-semibold text-[var(--foreground-muted)]">
+                Founder / Manager view
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
+              {operationsPulse.map((item) => (
+                <div
+                  key={item.label}
+                  className={`rounded-2xl border p-4 ${pulseToneClass(item.tone)}`}
+                >
+                  <p className="text-xs uppercase tracking-[0.16em] opacity-75">{item.label}</p>
+                  <p className="mt-2 text-2xl font-semibold">{item.value}</p>
+                  <p className="mt-2 text-sm leading-6 opacity-85">{item.hint}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 grid gap-3 xl:grid-cols-3">
+              {managerNotes.map((note) => (
+                <div
+                  key={note}
+                  className="rounded-2xl border border-[var(--line)] bg-white/75 p-4 text-sm leading-6 text-[var(--foreground-muted)]"
+                >
+                  {note}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-[24px] border border-[var(--line)] bg-[var(--card)] p-5 shadow-[var(--shadow)]">
+            <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+              <div>
+                <p className="text-sm text-[var(--muted)]">Control center</p>
+                <h3 className="text-xl font-semibold">Быстрые действия founder / manager</h3>
+              </div>
+              <div className="rounded-full border border-[var(--line)] bg-white/70 px-3 py-1 text-xs font-semibold text-[var(--foreground-muted)]">
+                Быстрый переход без ручного поиска
+              </div>
+            </div>
+
+            <div className="mt-5 grid gap-3 xl:grid-cols-2">
+              {controlActions.map((card) => (
+                <button
+                  key={card.label}
+                  className="bubble-button rounded-[22px] border border-[var(--line)] bg-white/80 p-4 text-left transition hover:border-[var(--line-strong)]"
+                  type="button"
+                  onClick={card.action}
+                >
+                  <p className="text-sm font-semibold text-[var(--foreground)]">{card.label}</p>
+                  <p className="mt-2 text-sm leading-6 text-[var(--foreground-muted)]">
+                    {card.hint}
+                  </p>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 

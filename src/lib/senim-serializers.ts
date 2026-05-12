@@ -1,4 +1,5 @@
 import type {
+  AuditLog as DbAuditLog,
   Customer as DbCustomer,
   CustomerTouchpoint as DbCustomerTouchpoint,
   FollowUpTask as DbFollowUpTask,
@@ -12,6 +13,7 @@ import type {
 } from "@prisma/client";
 import { channelToUi, orderStatusToUi } from "@/lib/senim-db";
 import {
+  AuditLogEntry,
   Customer,
   InboxMessage,
   InboxThread,
@@ -202,5 +204,21 @@ export function serializeTeamMember(member: DbTeamMember): TeamMemberProfile {
     role: member.role,
     createdAt: member.createdAt.toISOString(),
     updatedAt: member.updatedAt.toISOString(),
+  };
+}
+
+export function serializeAuditLog(log: DbAuditLog): AuditLogEntry {
+  return {
+    id: log.id,
+    scope: log.scope as AuditLogEntry["scope"],
+    action: log.action as AuditLogEntry["action"],
+    entityType: log.entityType,
+    entityId: log.entityId ?? undefined,
+    entityLabel: log.entityLabel ?? undefined,
+    summary: log.summary,
+    actorName: log.actorName,
+    actorRole: log.actorRole ?? undefined,
+    actorType: (log.actorType as AuditLogEntry["actorType"]) ?? "system",
+    createdAt: log.createdAt.toISOString(),
   };
 }

@@ -1,6 +1,9 @@
 import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { intakeInboxMessage, resolveWebhookStore } from "@/lib/inbox-intake";
+import { verifyMetaWebhookRequest } from "@/lib/meta-webhook";
+import { createRateLimitKey, takeRateLimit, withRateLimitHeaders } from "@/lib/rate-limit";
+import { getRuntimeConfig } from "@/lib/runtime-config";
 
 type WhatsAppWebhookBody = {
   storeEmail?: string;
@@ -10,7 +13,41 @@ type WhatsAppWebhookBody = {
   orderId?: string;
 };
 
+export async function GET(request: Request) {
+  const verification = verifyMetaWebhookRequest(request.url);
+  if (!verification.isValid || !verification.challenge) {
+    return new NextResponse("Webhook verification failed", { status: 403 });
+  }
+
+  return new NextResponse(verification.challenge, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
 export async function POST(request: Request) {
+  const runtime = getRuntimeConfig();
+  if (runtime.rateLimitEnabled) {
+    const webhookLimit = takeRateLimit({
+      key: createRateLimitKey(request, "webhook-whatsapp"),
+      limit: 180,
+      windowMs: 60 * 1000,
+    });
+
+    if (!webhookLimit.ok) {
+      return withRateLimitHeaders(
+        NextResponse.json(
+          { error: "Too many webhook events. Slow down and retry." },
+          { status: 429 },
+        ),
+        webhookLimit,
+      );
+    }
+  }
+
   const body = (await request.json().catch(() => null)) as WhatsAppWebhookBody | null;
   const headerStore = await headers();
 
@@ -26,6 +63,7 @@ export async function POST(request: Request) {
   try {
     const result = await intakeInboxMessage({
       userId: store.id,
+      actorName: "WhatsApp webhook",
       payload: {
         channel: "WhatsApp",
         customerName: body?.customerName,

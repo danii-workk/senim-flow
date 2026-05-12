@@ -59,6 +59,7 @@ model User {
   obrasheniya  SupportTicket[]
   teamMembers  TeamMember[]
   inboxThreads InboxThread[]
+  auditLogs    AuditLog[]
 }
 
 model TeamMember {
@@ -262,4 +263,24 @@ model InboxMessage {
   thread     InboxThread            @relation(fields: [threadId], references: [id], onDelete: Cascade)
 
   @@index([threadId, createdAt])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  userId      String
+  actorId     String?
+  actorType   String
+  actorName   String
+  actorRole   UserRole?
+  scope       String
+  action      String
+  entityType  String
+  entityId    String?
+  entityLabel String?
+  summary     String
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, scope, createdAt])
 }

@@ -214,6 +214,10 @@ a {
   animation: bubble-sheen 760ms ease;
 }
 
+.toast-card {
+  animation: toast-rise 260ms ease-out;
+}
+
 @keyframes bubble-pop {
   0% {
     opacity: 0.1;
@@ -235,6 +239,17 @@ a {
   }
   100% {
     transform: translateX(120%);
+  }
+}
+
+@keyframes toast-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 

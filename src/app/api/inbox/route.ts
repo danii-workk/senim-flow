@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { UserRole } from "@prisma/client";
 import { getSessionCookieName, getSessionUserFromToken } from "@/lib/auth";
+import { getAuditActorFromSession, writeAuditLog } from "@/lib/audit-log";
 import { canAccessAssignedRole } from "@/lib/senim-access";
 import { ensureInboxThreadsForStore, getInboxRoleFilter } from "@/lib/senim-inbox-db";
 import { prisma } from "@/lib/prisma";
@@ -110,6 +111,17 @@ export async function POST(request: Request) {
     });
   });
 
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "inbox",
+    action: "replied",
+    entityType: "inbox_thread",
+    entityId: updated.id,
+    entityLabel: updated.subject,
+    summary: `Отправлен ответ в inbox по диалогу "${updated.subject}".`,
+  });
+
   return NextResponse.json({ thread: serializeInboxThread(updated) });
 }
 
@@ -151,6 +163,17 @@ export async function PATCH(request: Request) {
       order: { select: { publicId: true } },
       messages: { orderBy: { createdAt: "asc" } },
     },
+  });
+
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "inbox",
+    action: "updated",
+    entityType: "inbox_thread",
+    entityId: updated.id,
+    entityLabel: updated.subject,
+    summary: `Обновлен inbox-диалог "${updated.subject}".`,
   });
 
   return NextResponse.json({ thread: serializeInboxThread(updated) });

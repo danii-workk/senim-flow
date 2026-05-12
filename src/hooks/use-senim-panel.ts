@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  fetchAuditLogs,
   createCustomer,
   createTeamMember,
   deleteCustomer,
@@ -34,6 +35,7 @@ import {
 } from "@/lib/senim-api";
 import {
   AdminFiltersState,
+  AuditLogEntry,
   AnalyticsSnapshot,
   Customer,
   CustomersFilterState,
@@ -104,6 +106,8 @@ export function useSenimPanel() {
   const [obrasheniya, setObrasheniya] = useState<Obrashenie[]>(nachObrasheniya);
   const [inboxThreads, setInboxThreads] = useState<InboxThread[]>([]);
   const [komanda, setKomanda] = useState<TeamMemberProfile[]>([]);
+  const [aktivnost, setAktivnost] = useState<AuditLogEntry[]>([]);
+  const [novyeSobytiya, setNovyeSobytiya] = useState(0);
 
   const [formaZakaza, setFormaZakaza] = useState<OrderFormState>(sozdatFormuZakaza([]));
   const [formaKlienta, setFormaKlienta] = useState<CustomerFormState>(sozdatFormuKlienta());
@@ -141,6 +145,7 @@ export function useSenimPanel() {
   const [obnovSpiski, setObnovSpiski] = useState(false);
   const [bootstrapError, setBootstrapError] = useState("");
   const [otklik, setOtklik] = useState<Otklik>(null);
+  const [obnovAktivnost, setObnovAktivnost] = useState(false);
 
   const [sohrZakaza, setSohrZakaza] = useState(false);
   const [sohrKlienta, setSohrKlienta] = useState(false);
@@ -157,6 +162,7 @@ export function useSenimPanel() {
   const [udalUchastnikaId, setUdalUchastnikaId] = useState<string | null>(null);
   const [sohrObrasheniyaId, setSohrObrasheniyaId] = useState<string | null>(null);
   const [sohrInboxId, setSohrInboxId] = useState<string | null>(null);
+  const activityIdsRef = useRef<string[]>([]);
 
   const imenaKlientov = useMemo(
     () => new Set(klienty.map((klient) => klient.name.trim().toLowerCase())),
@@ -174,6 +180,45 @@ export function useSenimPanel() {
     } catch {
       osvezhitAnalitikuLokalno(zakazy, klienty);
     }
+  }
+
+  const primenitAktivnost = useCallback((
+    nextLogs: AuditLogEntry[],
+    options?: { countAsNew?: boolean },
+  ) => {
+    if (options?.countAsNew && activityIdsRef.current.length > 0) {
+      const knownIds = new Set(activityIdsRef.current);
+      const addedCount = nextLogs.filter((log) => !knownIds.has(log.id)).length;
+
+      if (addedCount > 0) {
+        setNovyeSobytiya((tek) => tek + addedCount);
+      }
+    }
+
+    activityIdsRef.current = nextLogs.map((log) => log.id);
+    setAktivnost(nextLogs);
+  }, []);
+
+  const osvezhitAktivnost = useCallback(async (options?: {
+    silent?: boolean;
+    countAsNew?: boolean;
+  }) => {
+    try {
+      if (!options?.silent) {
+        setObnovAktivnost(true);
+      }
+
+      const rezultat = await fetchAuditLogs();
+      primenitAktivnost(rezultat.auditLogs, { countAsNew: options?.countAsNew });
+    } finally {
+      if (!options?.silent) {
+        setObnovAktivnost(false);
+      }
+    }
+  }, [primenitAktivnost]);
+
+  function sbrositNovyeSobytiya() {
+    setNovyeSobytiya(0);
   }
 
   async function osvezhitSupportDesk(customerId?: string) {
@@ -236,6 +281,8 @@ export function useSenimPanel() {
         setObrasheniya(data.obrasheniya);
         setInboxThreads(data.inboxThreads);
         setKomanda(data.teamMembers);
+        primenitAktivnost(data.auditLogs);
+        setNovyeSobytiya(0);
         setUser(data.user);
         setFormaZakaza(sozdatFormuZakaza(gotovyeKlienty));
         setFormaKasaniya(sozdatFormuKasaniya(gotovyeKlienty[0]?.id ?? ""));
@@ -262,7 +309,7 @@ export function useSenimPanel() {
         }
       })
       .finally(() => setZagruzka(false));
-  }, [authState]);
+  }, [authState, primenitAktivnost]);
 
   useEffect(() => {
     if (authState !== "authenticated") return;
@@ -311,6 +358,25 @@ export function useSenimPanel() {
   ]);
 
   useEffect(() => {
+    if (authState !== "authenticated") return;
+    if (otklik?.type !== "success") return;
+    void osvezhitAktivnost({ silent: true });
+  }, [authState, osvezhitAktivnost, otklik]);
+
+  useEffect(() => {
+    if (authState !== "authenticated") return;
+
+    const intervalId = window.setInterval(() => {
+      void Promise.allSettled([
+        osvezhitAktivnost({ silent: true, countAsNew: true }),
+        fetchInboxThreads().then((rezultat) => setInboxThreads(rezultat.threads)),
+      ]);
+    }, 30000);
+
+    return () => window.clearInterval(intervalId);
+  }, [authState, osvezhitAktivnost]);
+
+  useEffect(() => {
     window.localStorage.setItem(localKeys.zakazy, JSON.stringify(zakazy));
   }, [zakazy]);
 
@@ -354,6 +420,9 @@ export function useSenimPanel() {
       setUser(null);
       setInboxThreads([]);
       setKomanda([]);
+      setAktivnost([]);
+      activityIdsRef.current = [];
+      setNovyeSobytiya(0);
       setAuthState("unauthenticated");
     }
   }
@@ -1183,6 +1252,8 @@ export function useSenimPanel() {
     obrasheniya,
     inboxThreads,
     teamMembers: komanda,
+    auditLogs: aktivnost,
+    newActivityCount: novyeSobytiya,
     settingsForm: formaNastroek,
     napominkaForm: formaNapominki,
     kasanieForm: formaKasaniya,
@@ -1190,6 +1261,7 @@ export function useSenimPanel() {
     intakeForm: formaIntake,
     isBootstrapping: zagruzka,
     isRefreshingLists: obnovSpiski,
+    isRefreshingActivity: obnovAktivnost,
     bootstrapError,
     feedback: otklik,
     isSavingOrder: sohrZakaza,
@@ -1253,6 +1325,8 @@ export function useSenimPanel() {
     handleDeleteTeamMember,
     handleSelectCustomer,
     refreshSideData: osvezhitSupportDesk,
+    refreshActivity: osvezhitAktivnost,
+    markActivitySeen: sbrositNovyeSobytiya,
     refreshInbox: handleRefreshInbox,
     refreshTeam: handleRefreshTeam,
   };

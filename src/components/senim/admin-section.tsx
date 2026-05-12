@@ -15,6 +15,7 @@ type AdminSectionProps = {
   obrasheniya: Obrashenie[];
   filters: AdminFiltersState;
   pendingObrashenieId: string | null;
+  onFocusTicket: (ticketId: string) => void;
   onFilterChange: <K extends keyof AdminFiltersState>(
     key: K,
     value: AdminFiltersState[K],
@@ -54,6 +55,7 @@ export function AdminSection({
   obrasheniya,
   filters,
   pendingObrashenieId,
+  onFocusTicket,
   onFilterChange,
   onSaveObrashenie,
 }: AdminSectionProps) {
@@ -383,6 +385,13 @@ export function AdminSection({
                     }
                   />
 
+                  <button
+                    className="bubble-button mt-3 mr-2 rounded-full border border-[var(--line)] bg-white px-4 py-2.5 text-sm font-semibold"
+                    type="button"
+                    onClick={() => onFocusTicket(obrashenie.id)}
+                  >
+                    Р¤РѕРєСѓСЃ
+                  </button>
                   <button
                     className="bubble-button mt-3 rounded-full bg-[var(--brand)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--brand-strong)]"
                     type="button"

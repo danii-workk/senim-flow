@@ -1,4 +1,5 @@
 import {
+  AuditLogEntry,
   AnalyticsSnapshot,
   Customer,
   InboxThread,
@@ -23,6 +24,7 @@ export type BootstrapResponse = {
   obrasheniya: Obrashenie[];
   inboxThreads: InboxThread[];
   teamMembers: TeamMemberProfile[];
+  auditLogs: AuditLogEntry[];
 };
 
 export type LoginPayload = {
@@ -138,6 +140,11 @@ async function parseJson<T>(response: Response): Promise<T> {
 export async function fetchBootstrapData() {
   const response = await fetch("/api/bootstrap");
   return parseJson<BootstrapResponse>(response);
+}
+
+export async function fetchAuditLogs() {
+  const response = await fetch("/api/activity");
+  return parseJson<{ auditLogs: AuditLogEntry[] }>(response);
 }
 
 export async function fetchAnalytics() {

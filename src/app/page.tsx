@@ -41,6 +41,8 @@ export default function Home() {
       obrasheniya={panel.obrasheniya}
       inboxThreads={panel.inboxThreads}
       teamMembers={panel.teamMembers}
+      auditLogs={panel.auditLogs}
+      newActivityCount={panel.newActivityCount}
       settingsForm={panel.settingsForm}
       napominkaForm={panel.napominkaForm}
       kasanieForm={panel.kasanieForm}
@@ -57,6 +59,7 @@ export default function Home() {
       selectedCustomerId={panel.selectedCustomerId}
       isBootstrapping={panel.isBootstrapping}
       isRefreshingLists={panel.isRefreshingLists}
+      isRefreshingActivity={panel.isRefreshingActivity}
       bootstrapError={panel.bootstrapError}
       feedback={panel.feedback}
       isSavingOrder={panel.isSavingOrder}
@@ -107,6 +110,8 @@ export default function Home() {
       onDeleteTeamMember={panel.handleDeleteTeamMember}
       onSelectCustomer={panel.handleSelectCustomer}
       onStatusChange={panel.handleStatusChange}
+      onRefreshActivity={panel.refreshActivity}
+      onMarkActivitySeen={panel.markActivitySeen}
       onLogout={panel.handleLogout}
     />
   );

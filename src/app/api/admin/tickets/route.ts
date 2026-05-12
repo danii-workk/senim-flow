@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSessionCookieName, getSessionUserFromToken } from "@/lib/auth";
+import { getAuditActorFromSession, writeAuditLog } from "@/lib/audit-log";
 import { canUseAdminDesk } from "@/lib/senim-access";
 import { prisma } from "@/lib/prisma";
 import { serializeObrashenie } from "@/lib/senim-serializers";
@@ -144,6 +145,19 @@ export async function PATCH(request: Request) {
         replies: { orderBy: { createdAt: "asc" } },
       },
     });
+  });
+
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "support",
+    action: replyMessage ? "replied" : "updated",
+    entityType: "ticket",
+    entityId: updated.id,
+    entityLabel: updated.publicId,
+    summary: replyMessage
+      ? `Отработан тикет ${updated.publicId} и отправлен ответ клиенту.`
+      : `Обновлен тикет ${updated.publicId}.`,
   });
 
   return NextResponse.json({

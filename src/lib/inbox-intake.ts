@@ -1,4 +1,11 @@
 import { Channel, Prisma, UserRole } from "@prisma/client";
+import { getSystemAuditActor, writeAuditLog } from "@/lib/audit-log";
+import {
+  buildThreadSubject,
+  detectInboxIntent,
+  pickAssignedRole,
+  pickThreadPriority,
+} from "@/lib/inbox-routing";
 import { prisma } from "@/lib/prisma";
 import { channelFromUi } from "@/lib/senim-db";
 import { serializeInboxThread } from "@/lib/senim-serializers";
@@ -19,30 +26,6 @@ const webhookSecret =
 
 function trimValue(value?: string | null) {
   return value?.trim() ?? "";
-}
-
-function pickAssignedRole(text: string, explicitRole?: UserRole) {
-  if (explicitRole) return explicitRole;
-
-  const normalized = text.toLowerCase();
-  if (normalized.includes("возврат") || normalized.includes("refund")) {
-    return "MANAGER" satisfies UserRole;
-  }
-
-  if (
-    normalized.includes("оплат") ||
-    normalized.includes("payment") ||
-    normalized.includes("каспи")
-  ) {
-    return "MANAGER" satisfies UserRole;
-  }
-
-  return "SELLER" satisfies UserRole;
-}
-
-function buildSubject(channel: string, customerName: string, orderPublicId?: string) {
-  const prefix = orderPublicId ? `Заказ ${orderPublicId}` : customerName || "Новый диалог";
-  return `${channel} • ${prefix}`;
 }
 
 async function findOrCreateCustomer(params: {
@@ -116,6 +99,7 @@ export async function resolveWebhookStore(params: {
 export async function intakeInboxMessage(params: {
   userId: string;
   payload: InboxIntakePayload;
+  actorName?: string;
 }) {
   const kanal = channelFromUi(trimValue(params.payload.channel));
   const message = trimValue(params.payload.message);
@@ -149,10 +133,15 @@ export async function intakeInboxMessage(params: {
       kanal,
     }));
 
-  const assignedRole = pickAssignedRole(message, params.payload.assignedRole);
+  const assignedRole = pickAssignedRole(
+    message,
+    params.payload.assignedRole as UserRole | undefined,
+  ) as UserRole;
+  const routingPriority = pickThreadPriority(message);
+  const intent = detectInboxIntent(message);
   const subject =
     trimValue(params.payload.subject) ||
-    buildSubject(kanal, customer?.name ?? customerName, order?.publicId);
+    buildThreadSubject(kanal, customer?.name ?? customerName, order?.publicId);
 
   const existingThread = await prisma.inboxThread.findFirst({
     where: {
@@ -180,7 +169,7 @@ export async function intakeInboxMessage(params: {
           status: "OPEN",
           assignedRole,
           source,
-          priority: assignedRole === "MANAGER" ? "Высокий" : "Средний",
+          priority: routingPriority,
           channel: kanal,
           unreadCount: 0,
           lastMessageAt: new Date(),
@@ -205,6 +194,7 @@ export async function intakeInboxMessage(params: {
         preview: message,
         assignedRole,
         source,
+        priority: routingPriority,
         unreadCount: { increment: 1 } as Prisma.IntFieldUpdateOperationsInput,
         status: "OPEN",
         lastMessageAt: new Date(),
@@ -215,6 +205,17 @@ export async function intakeInboxMessage(params: {
         messages: { orderBy: { createdAt: "asc" } },
       },
     });
+  });
+
+  await writeAuditLog({
+    userId: params.userId,
+    actor: getSystemAuditActor(params.actorName ?? source),
+    scope: "inbox",
+    action: "intake",
+    entityType: "inbox_thread",
+    entityId: result.id,
+    entityLabel: result.subject,
+    summary: `Принято входящее сообщение в inbox из канала ${kanal} (${intent}).`,
   });
 
   return {

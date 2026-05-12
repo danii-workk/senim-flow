@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { getSessionCookieName, getSessionUserFromToken } from "@/lib/auth";
+import { getAuditActorFromSession, writeAuditLog } from "@/lib/audit-log";
 import { channelFromUi } from "@/lib/senim-db";
 import { prisma } from "@/lib/prisma";
 import { serializeKasanie } from "@/lib/senim-serializers";
@@ -103,6 +104,17 @@ export async function POST(request: Request) {
       customer: { select: { id: true, name: true } },
       order: { select: { publicId: true } },
     },
+  });
+
+  await writeAuditLog({
+    userId: user.id,
+    actor: getAuditActorFromSession(user),
+    scope: "touchpoints",
+    action: "created",
+    entityType: "touchpoint",
+    entityId: kasanie.id,
+    entityLabel: kasanie.title,
+    summary: `Добавлено касание "${kasanie.title}" в историю клиента.`,
   });
 
   return NextResponse.json(serializeKasanie(kasanie));

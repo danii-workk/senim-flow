@@ -1,764 +1,358 @@
 # Senim Flow
 
-`Senim Flow` — это CRM + inbox + support-платформа для social commerce и малого e-commerce.  
-Проект начинался как идея для казахстанского рынка: помочь продавцам из `Instagram`, `WhatsApp`, `Kaspi`, `Telegram` и других каналов не терять клиентов, заказы, сообщения и доверие.
+> Trust-driven CRM, inbox, and support platform for social commerce.
 
-Сейчас проект находится на стадии `Stage 10 / Team ops`: это уже не лендинг и не мокап, а рабочее веб-приложение с базой данных, ролями, inbox-потоками, клиентским порталом, админским desk и OpenAPI-документацией.
+`Senim Flow` is a full-stack web application built for small online sellers who work across `Instagram`, `WhatsApp`, `Kaspi`, and `Telegram`.
 
-## 1. С чего все начиналось
+The goal is simple: keep orders, customers, messages, follow-ups, and support in one operational flow instead of scattering them across chats, spreadsheets, and memory.
 
-Изначальная задача была не “сделать красивый сайт”, а собрать понятный технологический продукт для Казахстана:
+## Why this project exists
 
-- продавец получает заказы из разных каналов;
-- сообщения и заявки теряются;
-- нет единого места для клиентов, заказов и задач;
-- покупателю сложно доверять магазину;
-- владельцу бизнеса трудно видеть прибыль, прогресс и проблемные зоны.
+Small commerce teams usually have the same problems:
 
-Идея `Senim Flow` родилась как “операционный слой доверия и продаж”:
+- orders come from different channels
+- customer conversations get lost
+- support has no single queue
+- managers cannot clearly see profit, risk, and follow-up workload
+- business owners do not trust their current process enough to scale it
 
-- один кабинет для продавца;
-- единая база клиентов;
-- история заказов;
-- follow-up задачи;
-- support desk;
-- командная работа;
-- техническая готовность к `WhatsApp` и `Instagram` интеграциям.
+`Senim Flow` was created as a practical answer to that chaos:
 
-Проект шел не от абстрактной архитектуры, а от реальных сценариев:
+- one workspace for seller operations
+- one customer database
+- one support desk
+- one inbox layer prepared for real integrations
 
-1. сначала нужен был рабочий кабинет продавца;
-2. потом появилась база клиентов и заказов;
-3. затем PostgreSQL и Prisma;
-4. потом роли, support, inbox, команда и OpenAPI.
+## What is already implemented
 
-## 2. Что это за продукт
+Current stage: `Stage 15 / Real integrations`
 
-`Senim Flow` решает 4 основных класса задач:
+### Core product
 
-### Продажи
+- seller dashboard
+- customer database
+- order management
+- follow-up tasks
+- customer touchpoints
+- profit and revenue analytics
 
-- учет заказов;
-- статусы оплаты и доставки;
-- каналы продаж;
-- аналитика по сумме и прибыли.
+### Team and access
 
-### Клиенты
+- role-based access: `ADMIN`, `MANAGER`, `SELLER`
+- team member management
+- protected server-side access rules
 
-- карточка клиента;
-- сегменты;
-- VIP-статус;
-- теги;
-- preferred contact;
-- история касаний;
-- follow-up задачи.
+### Support and communication
 
-### Поддержка
+- public client portal
+- support tickets
+- ticket replies
+- internal support desk
+- inbox threads and messages
+- intake endpoint for incoming messages
 
-- клиентский портал;
-- создание обращений;
-- админский support desk;
-- ответы по тикетам;
-- проверка статуса обращения.
+### Platform and backend
 
-### Команда и сообщения
+- PostgreSQL database
+- Prisma schema and migrations
+- Next.js route handlers
+- OpenAPI / Swagger docs
+- LAN launch mode for local network testing
+- runtime readiness config
+- rate limiting for auth, client portal, and webhooks
+- security headers for production deployment
+- separate `/api/health` and `/api/readiness` checks for deployment
 
-- роли `admin / manager / seller`;
-- inbox-потоки;
-- intake сообщений;
-- подготовка к webhook-интеграциям;
-- управление участниками команды.
+## Product highlights
 
-## 3. На каком этапе проект сейчас
+### Customers
 
-Текущий этап: `Stage 10 / Team ops`
+- customer profile with source, city, segment, tags, VIP flag
+- preferred contact channel
+- notes and touchpoint history
+- safe customer deletion flow from the database
 
-Что уже реализовано:
+### Orders
 
-- логин и сессии;
-- роли `ADMIN`, `MANAGER`, `SELLER`;
-- база клиентов;
-- база заказов;
-- удаление клиентов из БД;
-- аналитика прибыли;
-- follow-up задачи;
-- касания клиентов;
-- публичный клиентский портал;
-- support tickets;
-- ответы на обращения;
-- inbox threads и inbox messages;
-- intake endpoint для входящих сообщений;
-- team management;
-- Swagger / OpenAPI;
-- запуск по `localhost` и по локальному IP.
+- manual order creation
+- editable statuses
+- filtering and sorting
+- order comments and linked customer history
 
-## 4. Какие языки использовались
+### Support
 
-В проекте используются:
+- clients can check orders and create support requests
+- admins can process tickets from one place
+- replies are stored in the database
 
-- `TypeScript` — основной язык приложения;
-- `TSX / JSX` — для React-компонентов;
-- `SQL`-модель через `PostgreSQL` и Prisma schema;
-- `CSS` через глобальные стили и `Tailwind CSS`;
-- `JavaScript` — для `Prisma seed` скрипта;
-- `PowerShell / CMD` — для локальных dev-скриптов на Windows.
+### Inbox
 
-Если кратко:
+- internal thread system already works
+- webhook-ready endpoints for `WhatsApp` and `Instagram`
+- intake flow prepared for real incoming messages
 
-- интерфейс и API — `TypeScript + React + Next.js`;
-- база данных — `PostgreSQL`;
-- модель данных — `Prisma`;
-- стили — `CSS + Tailwind`.
+## Tech stack
 
-## 5. Какие библиотеки и инструменты используются
+### Frontend
 
-### Основной runtime и framework
+- `Next.js 16`
+- `React 19`
+- `TypeScript`
+- `Tailwind CSS 4`
 
-- `next`
-- `react`
-- `react-dom`
+### Backend
 
-### Работа с БД
-
-- `prisma`
-- `@prisma/client`
-
-### Стили и frontend tooling
-
-- `tailwindcss`
-- `@tailwindcss/postcss`
-
-### Качество кода и типизация
-
-- `typescript`
-- `eslint`
-- `eslint-config-next`
-- `@types/node`
-- `@types/react`
-- `@types/react-dom`
-
-### Инструменты разработки
-
-- `Node.js`
-- `npm`
+- `Next.js App Router`
+- `Route Handlers`
+- `Prisma`
 - `PostgreSQL`
-- `PowerShell`
 
-## 6. Почему был выбран именно такой стек
+### Tooling
 
-### Почему Next.js
+- `ESLint`
+- `npm`
+- `PowerShell / Git Bash`
 
-`Next.js` позволил держать frontend и backend в одном проекте:
-
-- UI;
-- route handlers;
-- публичные страницы;
-- auth endpoints;
-- Swagger endpoints;
-- клиентский режим;
-- admin desk.
-
-Это дало быстрый темп разработки и единый кодовый стиль.
-
-### Почему PostgreSQL
-
-Нужна была настоящая реляционная БД, потому что в проекте много связанных сущностей:
-
-- пользователь;
-- клиент;
-- заказ;
-- тикет;
-- inbox thread;
-- inbox message;
-- follow-up;
-- команда.
-
-`PostgreSQL` хорошо подходит под такие связи и масштабируется лучше, чем хранение в `localStorage`.
-
-### Почему Prisma
-
-`Prisma` дала:
-
-- понятную схему данных;
-- миграции;
-- безопасные запросы;
-- работу через typed client;
-- быстрый переход от идеи к рабочей БД.
-
-### Почему Tailwind + CSS variables
-
-Это дало:
-
-- быстрый UI-ритм;
-- управляемую тему;
-- light/dark mode;
-- гибкость без тяжелых UI-kit зависимостей.
-
-## 7. Архитектура проекта
-
-Архитектура сейчас выглядит так:
+## Architecture
 
 ```text
 Browser
   -> Next.js App Router
     -> Route Handlers / API
-      -> Prisma
+      -> Prisma Client
         -> PostgreSQL
 ```
 
-### Основные слои
+Main layers:
 
-#### UI layer
+- `src/app` — pages, route handlers, API routes
+- `src/components` — UI components
+- `src/hooks` — client-side orchestration
+- `src/lib` — business logic, auth, serializers, access rules, OpenAPI helpers
+- `prisma` — schema, migrations, seed data
 
-Отвечает за:
+## Key entities
 
-- экраны;
-- формы;
-- таблицы;
-- темы;
-- взаимодействие пользователя.
+The current data model includes:
 
-#### Client logic layer
-
-Отвечает за:
-
-- загрузку данных;
-- управление локальным состоянием;
-- optimistic-поведение;
-- orchestration между разделами.
-
-#### API layer
-
-Отвечает за:
-
-- auth;
-- customers;
-- orders;
-- analytics;
-- support;
-- team;
-- inbox;
-- webhooks;
-- docs.
-
-#### Data layer
-
-Отвечает за:
-
-- Prisma schema;
-- Prisma client;
-- PostgreSQL.
-
-## 8. Основные сущности данных
-
-В Prisma schema уже описан набор боевых сущностей:
-
-### `User`
-
-Владелец магазина или основной аккаунт.
-
-### `TeamMember`
-
-Участник команды с ролью:
-
-- `ADMIN`
-- `MANAGER`
-- `SELLER`
-
-### `Customer`
-
-Карточка клиента:
-
-- имя;
-- телефон;
-- источник;
-- preferred contact;
-- город;
-- сегмент;
-- VIP;
-- теги;
-- заметки.
-
-### `Order`
-
-Заказ:
-
-- канал;
-- сумма;
-- статус;
-- риск;
-- доставка;
-- заметка;
-- публичный ID.
-
-### `FollowUpTask`
-
-Задача на follow-up или доработку по клиенту/заказу.
-
-### `CustomerTouchpoint`
-
-История касаний с клиентом.
-
-### `SupportTicket`
-
-Обращение клиента.
-
-### `SupportTicketReply`
-
-Ответы в обращении.
-
-### `InboxThread`
-
-Диалог или цепочка входящих сообщений.
-
-### `InboxMessage`
-
-Сообщение внутри потока.
-
-### `IntegrationConnection`
-
-Интеграция канала:
-
-- WhatsApp
-- Instagram
-- Kaspi
-- Telegram
-
-## 9. Роли и доступы
-
-### `ADMIN`
-
-Имеет доступ ко всем разделам:
-
-- продажи;
-- клиенты;
-- support;
-- trust;
-- integrations;
-- team;
-- admin desk;
-- inbox.
-
-### `MANAGER`
-
-Работает с операционными разделами:
-
-- inbox;
-- support;
-- клиенты;
-- заказы;
-- часть настроек команды.
-
-### `SELLER`
-
-Работает с продажами и клиентами, но без полного административного доступа.
-
-Такое разделение нужно, чтобы:
-
-- не смешивать бизнес-операции и администрирование;
-- не давать лишние права;
-- подготовить проект к multi-user режиму.
-
-## 10. Как работает удаление клиента
-
-Это важный момент, потому что раньше логика шла через архивирование, а теперь удаление стало настоящим.
-
-Сейчас поведение такое:
-
-- карточка клиента удаляется из базы данных;
-- заказы отвязываются от карточки клиента, но не пропадают;
-- follow-up задачи отвязываются и остаются;
-- support tickets отвязываются и остаются;
-- inbox threads отвязываются и остаются;
-- touchpoints, завязанные на клиента, удаляются вместе с ним.
-
-Это сделано специально:
-
-- бизнес-история заказов не теряется;
-- поддержка не ломается;
-- inbox не разваливается;
-- база при этом остается чистой.
-
-## 11. Как работает inbox
-
-Inbox в проекте — это не просто раздел “сообщения”, а заготовка под единый коммуникационный центр.
-
-Что уже есть:
-
+- `User`
+- `TeamMember`
+- `Customer`
+- `Order`
+- `FollowUpTask`
+- `CustomerTouchpoint`
+- `SupportTicket`
+- `SupportTicketReply`
 - `InboxThread`
 - `InboxMessage`
-- manual intake
-- webhook-ready endpoints
-- назначение по ролям
-- статусы диалогов
+- `IntegrationConnection`
 
-Подготовлены серверные пути:
+## Demo roles
 
-- `/api/inbox`
-- `/api/inbox/intake`
-- `/api/webhooks/whatsapp`
-- `/api/webhooks/instagram`
+The project includes role-based workspace behavior.
 
-То есть архитектурно проект уже готов к реальным входящим сообщениям.
+### Admin
 
-## 12. Как работает support
+- full access to all sections
+- can manage team
+- can change settings
+- can remove customers from the database
 
-Есть два слоя:
+### Manager
 
-### Клиентский слой
+- works with inbox, support, customers, and orders
+- has operational visibility but limited admin control
 
-Публичный портал клиента:
+### Seller
 
-- проверка заказа;
-- создание обращения;
-- проверка статуса обращения.
+- works with customers and orders
+- restricted from sensitive admin actions
 
-### Внутренний слой
+## Local setup
 
-Админский support desk:
-
-- очередь обращений;
-- приоритет;
-- статус;
-- внутренние заметки;
-- ответы по тикету.
-
-Это позволяет разделить внешний UX и внутреннюю операционную работу.
-
-## 13. Swagger / OpenAPI
-
-В проект внедрена OpenAPI-документация:
-
-- `/api/openapi`
-- `/api-docs`
-
-Это нужно для:
-
-- быстрой проверки API;
-- удобной командной разработки;
-- будущих интеграций;
-- нормального handoff другим разработчикам.
-
-То есть проект уже готов не только к “ручной работе”, но и к взрослению как инженерная система.
-
-## 14. Как запускать проект
-
-### Локально
+### 1. Install dependencies
 
 ```bash
 npm install
+```
+
+### 2. Create local environment
+
+Copy `.env.example` into `.env` and fill in your values.
+
+Example variables:
+
+```env
+DATABASE_URL="postgresql://postgres:YOUR_PASSWORD@localhost:5432/senim_flow?schema=public"
+SENIM_ADMIN_EMAIL="founder@senimflow.kz"
+SENIM_ADMIN_PASSWORD="change-me"
+SENIM_SESSION_SECRET="change-me-session-secret"
+SENIM_WEBHOOK_SECRET="change-me-webhook-secret"
+```
+
+### 3. Run the app
+
+```bash
 npm run dev
 ```
 
-Открыть:
+Open:
 
 - [http://localhost:3000](http://localhost:3000)
 
-### По локальному IP
+### 4. Run on local network
 
 ```bash
 npm run dev:lan
 ```
 
-После этого проект будет доступен по адресу машины в локальной сети.
-
-### Production-сборка
+### 5. Production build
 
 ```bash
 npm run build
 npm run start
 ```
 
-Или по IP:
+## API docs
+
+The project includes built-in API documentation:
+
+- `/api/openapi`
+- `/api-docs`
+- `/api/health`
+- `/api/server-info`
+
+## Project structure
+
+```text
+SenimFlow project/
+├─ src/
+│  ├─ app/
+│  ├─ components/
+│  ├─ hooks/
+│  └─ lib/
+├─ prisma/
+├─ scripts/
+├─ README.md
+├─ .env.example
+├─ package.json
+└─ next.config.ts
+```
+
+### Important folders
+
+#### `src/app`
+
+Application routes, pages, public portal, and API handlers.
+
+#### `src/components`
+
+All UI sections, including seller workspace, support desk, theme toggle, and client portal.
+
+#### `src/hooks`
+
+Client-side state orchestration and interaction logic.
+
+#### `src/lib`
+
+Reusable business logic, auth, access control, Prisma helpers, inbox logic, and OpenAPI generation.
+
+#### `prisma`
+
+Database schema, migrations, and seed file.
+
+#### `scripts`
+
+Local development helpers such as LAN info scripts.
+
+## Development story
+
+The project grew step by step instead of trying to become “enterprise” on day one.
+
+### Stage 1
+
+Product idea and market positioning for Kazakhstan.
+
+### Stage 2
+
+First dashboard and UI direction.
+
+### Stage 3
+
+Orders and customers CRUD.
+
+### Stage 4
+
+Real PostgreSQL + Prisma integration.
+
+### Stage 5
+
+Authentication and role separation.
+
+### Stage 6
+
+Analytics, profit settings, and richer customer profiles.
+
+### Stage 7
+
+Support desk and public client portal.
+
+### Stage 8
+
+OpenAPI, Swagger docs, and LAN/server utilities.
+
+### Stage 9
+
+Inbox and integration-ready communication layer.
+
+### Stage 10
+
+Team operations and role-driven workspace behavior.
+
+## What makes this project strong
+
+- real database-backed full-stack app
+- practical product idea, not a toy CRUD
+- server-side protected role access
+- public and internal flows in one codebase
+- inbox + support + CRM combined
+- OpenAPI already included
+- good foundation for real integrations
+
+## Next steps
+
+Planned next moves:
+
+- audit log
+- real-time notifications
+- real `WhatsApp Business API`
+- `Instagram Graph API` intake
+- multi-store support
+- file attachments
+- production deployment
+- monitoring and backups
+
+## Repository update via Git Bash
+
+After editing the README, push it like this:
 
 ```bash
-npm run start:lan
+cd "/c/Users/asd/OneDrive/Документы/SenimFlow project"
+git status
+git add README.md
+git commit -m "Refresh GitHub README"
+git push origin main
 ```
 
-### Посмотреть IP-адреса машины
+If you also changed `.gitignore` or `.env.example`, then use:
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\show-lan-info.ps1
+```bash
+git add README.md .gitignore .env.example
+git commit -m "Polish repository presentation"
+git push origin main
 ```
 
-## 15. Что значит каждая папка в проекте
+## Author note
 
-### Корневые папки
-
-#### `/src`
-
-Главная папка приложения.
-
-Там лежит:
-
-- UI;
-- страницы;
-- API;
-- hooks;
-- типы;
-- бизнес-логика;
-- сериализация;
-- доступы;
-- OpenAPI.
-
-Это сердце проекта.
-
-#### `/prisma`
-
-База данных и миграции:
-
-- `schema.prisma`
-- migrations
-- `seed.cjs`
-
-Если нужно понять структуру данных — смотреть в первую очередь сюда.
-
-#### `/scripts`
-
-Вспомогательные скрипты для Windows-разработки:
-
-- запуск;
-- вывод LAN IP.
-
-#### `/node_modules`
-
-Установленные зависимости `npm`.  
-Это техническая папка, вручную не редактируется.
-
-#### `/.next`
-
-Сборка Next.js и кеш разработки.  
-Техническая папка, генерируется автоматически.
-
-### Дополнительные / неосновные папки
-
-#### `/.sixth`
-
-Служебная папка с внутренними вспомогательными материалами/skills.  
-Не является основной частью runtime `Senim Flow`.
-
-#### `/docx_media`
-
-Папка с медиафайлами, не относящимися к основной архитектуре веб-приложения.  
-Скорее вспомогательный или импортированный материал.
-
-#### `/lab12_variant11`
-
-Сторонний или старый учебный/экспериментальный материал, не являющийся ядром `Senim Flow`.
-
-### Важные корневые файлы
-
-#### `/package.json`
-
-Список зависимостей и скриптов запуска.
-
-#### `/next.config.ts`
-
-Конфигурация Next.js.
-
-#### `/tsconfig.json`
-
-Настройки TypeScript.
-
-#### `/.env`
-
-Переменные окружения, включая строку подключения к БД.
-
-#### `/eslint.config.mjs`
-
-Конфигурация ESLint.
-
-## 16. Что значит структура внутри `src`
-
-### `/src/app`
-
-App Router Next.js:
-
-- страницы;
-- route handlers;
-- API;
-- клиентский портал;
-- OpenAPI routes.
-
-### `/src/components`
-
-UI-компоненты.
-
-Внутри сейчас особенно важны:
-
-- `/src/components/senim`
-- `/src/components/client`
-- `/src/components/theme`
-- `/src/components/docs`
-
-### `/src/hooks`
-
-Кастомные React hooks.  
-Самый важный — orchestration-хук, который управляет рабочим состоянием приложения.
-
-### `/src/lib`
-
-Прикладная логика, типы, API-клиент, сериализация, доступы, OpenAPI и вспомогательные функции.
-
-Если кратко:
-
-- `app` — маршруты и сервер;
-- `components` — интерфейс;
-- `hooks` — клиентская orchestration-логика;
-- `lib` — прикладной и серверный фундамент.
-
-## 17. Основные этапы внедрения
-
-### Stage 1. Идея и концепт
-
-Формирование продукта под рынок Казахстана:
-
-- доверие;
-- продажи;
-- social commerce;
-- multi-channel модель.
-
-### Stage 2. Первый UI
-
-Появился seller dashboard и базовая визуальная система.
-
-### Stage 3. CRUD и локальное состояние
-
-Появились:
-
-- создание заказов;
-- работа с клиентами;
-- формы;
-- живые списки.
-
-### Stage 4. PostgreSQL + Prisma
-
-Проект перешел от демо к реальной БД.
-
-### Stage 5. Auth и роли
-
-Появились:
-
-- логин;
-- разграничение ролей;
-- роли команды.
-
-### Stage 6. Аналитика и прибыль
-
-Появились:
-
-- метрики;
-- прибыль;
-- цель;
-- обзор бизнеса.
-
-### Stage 7. Support и клиентский портал
-
-Появились:
-
-- клиентский режим;
-- тикеты;
-- ответы;
-- support desk.
-
-### Stage 8. API maturity
-
-Появились:
-
-- OpenAPI;
-- Swagger docs;
-- сетевой запуск по IP;
-- health/server endpoints.
-
-### Stage 9. Inbox и integrations readiness
-
-Появились:
-
-- inbox threads;
-- сообщения;
-- intake;
-- webhook-ready endpoints.
-
-### Stage 10. Team ops
-
-Появились:
-
-- управление командой;
-- seller/manager/admin workflow;
-- team API;
-- более зрелая эксплуатационная модель.
-
-## 18. Почему система работает именно так
-
-Проект построен по практичной логике:
-
-- сначала проверить продуктовую ценность;
-- потом добавить БД;
-- потом разнести роли;
-- потом сделать support;
-- потом сообщения и команду.
-
-Это правильнее, чем пытаться сразу строить “идеальный enterprise”.
-
-Такой порядок дал:
-
-- быструю реализацию;
-- понятную архитектуру;
-- контролируемый рост;
-- меньше техдолга;
-- меньше хаоса.
-
-## 19. Что уже можно показать работодателю или команде
-
-Этот проект уже можно показывать как:
-
-- full-stack pet project;
-- startup prototype;
-- CRM/support/inbox platform prototype;
-- архитектурно зрелый MVP.
-
-Сильные стороны проекта:
-
-- реальная БД;
-- роли;
-- OpenAPI;
-- Next.js full-stack;
-- support desk;
-- inbox;
-- team management;
-- клиентский портал;
-- инженерное мышление в моделях данных.
-
-## 20. Что дальше можно внедрять
-
-Следующие сильные шаги:
-
-- real-time уведомления;
-- настоящий `WhatsApp Business API`;
-- `Instagram Graph API` intake;
-- multi-store;
-- audit log;
-- file attachments;
-- production deploy 24/7;
-- storage;
-- monitoring;
-- background jobs;
-- finance / reconciliation слой.
-
-## 21. Итог
-
-`Senim Flow` вырос из идеи для локального рынка в полноценный full-stack проект с рабочей архитектурой.
-
-Здесь уже есть:
-
-- продуктовая логика;
-- техническая база;
-- API-слой;
-- роли;
-- support;
-- inbox;
-- команда;
-- документация;
-- база данных.
-
-Это хороший фундамент и для стартапа, и для сильного GitHub-проекта, и для дальнейшей командной разработки.
+This repository is not just a code demo.  
+It is a serious product foundation for a trust-and-operations platform in social commerce.

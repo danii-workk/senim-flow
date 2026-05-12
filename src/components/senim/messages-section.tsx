@@ -9,6 +9,10 @@ import {
   channelOptions,
   formatDateTime,
 } from "@/lib/senim-data";
+import {
+  buildQuickReplyTemplates,
+  buildRoutingInsight,
+} from "@/lib/inbox-routing";
 import { canManageIntegrations, getVisibleInboxRoles, roleLabel } from "@/lib/senim-access";
 
 type MessagesSectionProps = {
@@ -175,6 +179,22 @@ export function MessagesSection({
 
   const visibleRoles = useMemo(() => getVisibleInboxRoles(currentRole), [currentRole]);
   const canRunIntake = canManageIntegrations(currentRole);
+  const activeThreadInsight = useMemo(() => {
+    if (!activeThread) return null;
+    return buildRoutingInsight({
+      preview: activeThread.preview,
+      channel: activeThread.channel,
+      status: activeThread.status,
+    });
+  }, [activeThread]);
+  const quickReplies = useMemo(() => {
+    if (!activeThread) return [];
+    return buildQuickReplyTemplates({
+      channel: activeThread.channel,
+      status: activeThread.status,
+      preview: activeThread.preview,
+    });
+  }, [activeThread]);
 
   if (threads.length === 0) {
     return (
@@ -327,6 +347,25 @@ export function MessagesSection({
                 Сбросить unread
               </button>
             </div>
+
+            {activeThreadInsight ? (
+              <div className="mt-4 rounded-2xl border border-[var(--line)] bg-white/80 p-4">
+                <div className="flex flex-wrap gap-2">
+                  <span className="rounded-full bg-fuchsia-100 px-3 py-1 text-xs font-semibold text-fuchsia-800">
+                    Интент: {activeThreadInsight.intentLabel}
+                  </span>
+                  <span className="rounded-full bg-teal-100 px-3 py-1 text-xs font-semibold text-teal-800">
+                    Роль: {roleLabel(activeThreadInsight.assignedRole)}
+                  </span>
+                  <span className="rounded-full bg-stone-200 px-3 py-1 text-xs font-semibold text-stone-700">
+                    Routing: {activeThreadInsight.priority}
+                  </span>
+                </div>
+                <p className="mt-3 text-sm leading-6 text-[var(--muted)]">
+                  {activeThreadInsight.note}
+                </p>
+              </div>
+            ) : null}
           </div>
 
           <div className="rounded-[24px] border border-[var(--line)] bg-[var(--card)] p-5 shadow-[var(--shadow)]">
@@ -360,6 +399,25 @@ export function MessagesSection({
 
           <div className="rounded-[24px] border border-[var(--line)] bg-[var(--card)] p-5 shadow-[var(--shadow)]">
             <p className="text-sm text-[var(--muted)]">Ответ команды</p>
+            {quickReplies.length > 0 ? (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {quickReplies.map((template) => (
+                  <button
+                    key={template.id}
+                    className="bubble-button rounded-full border border-[var(--line)] bg-white px-3 py-2 text-xs font-semibold"
+                    type="button"
+                    onClick={() =>
+                      setReplyDrafts((current) => ({
+                        ...current,
+                        [activeThread.id]: template.text,
+                      }))
+                    }
+                  >
+                    {template.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <textarea
               className="mt-4 min-h-[120px] w-full rounded-2xl border border-[var(--line)] bg-white px-4 py-3 text-sm outline-none transition focus:border-teal-500"
               placeholder="Напишите ответ клиенту или внутреннее пояснение по диалогу."
